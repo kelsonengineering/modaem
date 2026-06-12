@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(MODAEM
-    VERSION 1.9.0
+    VERSION 2.0.0
     DESCRIPTION "Analytic Element Model for groundwater flow"
     LANGUAGES Fortran
 )
