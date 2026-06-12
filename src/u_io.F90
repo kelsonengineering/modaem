@@ -623,14 +623,18 @@ contains
     end if
     io%iThisField = io%iThisField+1
 
-    if (present(minimum) .and. rField < minimum) then
-      write (unit=IO_MessageBuffer, fmt=*) "Value for ", tag, " (", rField, ") below minimum of ", minimum
-      call IO_Assert(io, .false., "")
+    if (present(minimum)) then
+      if (rField < minimum) then
+        write (unit=IO_MessageBuffer, fmt=*) "Value for ", tag, " (", rField, ") below minimum of ", minimum
+        call IO_Assert(io, .false., "")
+      end if
     end if
 
-    if (present(maximum) .and. rField > maximum) then
-      write (unit=IO_MessageBuffer, fmt=*) "Value for ", tag, " (", rField, ") above maximum of ", maximum
-      call IO_Assert(io, .false., "")
+    if (present(maximum)) then
+      if (rField > maximum) then
+        write (unit=IO_MessageBuffer, fmt=*) "Value for ", tag, " (", rField, ") above maximum of ", maximum
+        call IO_Assert(io, .false., "")
+      end if
     end if
 
     if (io%lDebug) then
@@ -670,14 +674,18 @@ contains
     end if
     io%iThisField = io%iThisField+1
 
-    if (present(minimum) .and. iField < minimum) then
-      write (unit=IO_MessageBuffer, fmt=*) "Value for ", tag, " (", iField, ") below minimum of ", minimum
-      call IO_Assert(io, .false., "")
+    if (present(minimum)) then
+      if (iField < minimum) then
+        write (unit=IO_MessageBuffer, fmt=*) "Value for ", tag, " (", iField, ") below minimum of ", minimum
+        call IO_Assert(io, .false., "")
+      end if
     end if
 
-    if (present(maximum) .and. iField > maximum) then
-      write (unit=IO_MessageBuffer, fmt=*) "Value for ", tag, " (", iField, ") above maximum of ", maximum
-      call IO_Assert(io, .false., "")
+    if (present(maximum)) then
+      if (iField > maximum) then
+        write (unit=IO_MessageBuffer, fmt=*) "Value for ", tag, " (", iField, ") above maximum of ", maximum
+        call IO_Assert(io, .false., "")
+      end if
     end if
 
     if (present(allowed)) then

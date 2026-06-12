@@ -697,10 +697,10 @@ contains
 
     dom => dom_coll%Domains(iDomain)
     dom2 => dom_coll%Domains(iDomain2)
-    if (size(dom%cZ, 1) == 0) then
+    if (dom%iNPts == 0) then
       lInside = .true.
     else
-      if (size(dom2%cZ) == 0) then
+      if (dom2%iNPts == 0) then
         lInside = .false.
       else
         lInside = .true.
@@ -735,15 +735,15 @@ contains
 
     dom => dom_coll%Domains(iDomain)
     dom2 => dom_coll%Domains(iDomain2)
-    if (size(dom%cZ, 1) == 0) then
+    if (dom%iNPts == 0) then
       lOverlap = .true.
     else
-      if (size(dom2%cZ) == 0) then
+      if (dom2%iNPts == 0) then
         lOverlap = .false.
       else
         lOverlap = .false.
-        j = size(dom2%cZ, 1)
-        do i = 1, size(dom2%cZ, 1)
+        j = dom2%iNPts
+        do i = 1, dom2%iNPts
           if (lDOM_LineIntersectsDomain(io, dom_coll, iDomain, dom2%cZ(i), dom2%cZ(j))) then
             lOverlap = .true.
             return
