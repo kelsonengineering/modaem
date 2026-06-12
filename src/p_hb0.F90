@@ -58,13 +58,13 @@ module p_hb0
     !!     The doublet strength at the vertex
     !!   real :: rStrength(2)
     !!     The doublet strength at the center of the next segment
-    !!   type(FDP_DIPOLE), pointer :: pFDP
-    !!     Pointer to the vertex entry in the FDP module. Note: set to NULL for the
+    !!   integer :: iFDP
+    !!     Index of the vertex entry in the FDP module. Note: set to 0 for the
     !!     last vertex of the string; an element is considered to extend from vertex
     !!     'i' to vertex 'i+1'.
     !!
     complex(kind=AE_REAL) :: cZ
-    type(FDP_DIPOLE), pointer :: pFDP
+    integer(kind=AE_INT) :: iFDP
     real(kind=AE_REAL), dimension(2) :: rStrength
     real(kind=AE_REAL), dimension(2) :: rCheck
     complex(kind=AE_REAL), dimension(:), pointer :: cVertexCPZ
@@ -408,7 +408,7 @@ contains
         vtx => str%Vertices(iVtx)
         cZ1 = vtx%cZ
         cZ2 = str%Vertices(iVtx+1)%cZ
-        vtx%pFDP => FDP_New(io, fdp, cZ1, cZ2, (/cZERO, cZERO, cZERO/), ELEM_HB0, iStr, iVtx, -1)
+        vtx%iFDP = FDP_New(io, fdp, cZ1, cZ2, (/cZERO, cZERO, cZERO/), ELEM_HB0, iStr, iVtx, -1)
       end do
     end do
 
@@ -674,34 +674,34 @@ contains
       ! Get the appropriate influence functions for the boundary condition type
       select case (iEqType)
         case (EQN_HEAD)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, &
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, &
                cDPF(1:iNDP, :, :))
         case (EQN_BDYGHB)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%pFDP, iNDP, (/rHALF*sum(cPathZ)/), &
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%iFDP, iNDP, (/rHALF*sum(cPathZ)/), &
                cOrientation, cDPF(1:iNDP, :, :))
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_F, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, &
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_F, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, &
                cDPW(1:iNDP, :, :))
           cDPF = cDPF + rGhbResistance*cDPW
         case (EQN_FLOW)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_F, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, &
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_F, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, &
                cDPF(1:iNDP, :, :))
         case (EQN_INHO)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, &
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, &
                cDPF(1:iNDP, :, :))
         case (EQN_DISCHARGE)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_W, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, &
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_W, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, &
                cDPF(1:iNDP, :, :))
         case (EQN_RECHARGE)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_G, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, &
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_G, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, &
                cDPF(1:iNDP, :, :))
         case (EQN_CONTINUITY)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_Q, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, &
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_Q, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, &
                cDPF(1:iNDP, :, :))
         case (EQN_POTENTIALDIFF)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_D, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, &
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_D, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, &
                cDPF(1:iNDP, :, :))
         case (EQN_TOTALFLOW)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_Z, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, &
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_Z, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, &
                cDPF(1:iNDP, :, :))
       end select
 
@@ -909,7 +909,7 @@ contains
         else
           cRho3 = cmplx(rZERO, next_vtx%rStrength(1), AE_REAL)
         end if
-        this_vtx%pFDP%cRho = (/cRho1, cRho2, cRho3/)
+        fdp%Dipoles(this_vtx%iFDP)%cRho = (/cRho1, cRho2, cRho3/)
       end do
     end do
   end subroutine HB0_Update
@@ -1011,7 +1011,7 @@ contains
           str%iNPts = str%iNPts+1
           vtx => str%Vertices(str%iNPts)
           vtx%cZ = cZ
-          nullify(vtx%pFDP)
+          vtx%iFDP = 0
           vtx%rStrength(1) = rZERO
           vtx%rStrength(2) = rZERO
         case (kOpEND)
@@ -1166,7 +1166,7 @@ contains
         do iVtx = 1, str%iNPts-1
           vtx => str%Vertices(iVtx)
           call HTML_StartRow()
-          call HTML_ColumnInteger((/iVtx, vtx%pFDP%iIndex/))
+          call HTML_ColumnInteger((/iVtx, vtx%iFDP/))
           call HTML_ColumnComplex((/vtx%cZ/))
           call HTML_ColumnReal((/vtx%rStrength(1), vtx%rStrength(2), vtx%rCheck(1), &
                vtx%rCheck(2)/))

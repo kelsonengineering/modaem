@@ -69,7 +69,7 @@ module p_wl0
     real(kind=AE_REAL) :: rRadius
     real(kind=AE_REAL) :: rCheckHead
     integer(kind=AE_INT) :: iID
-    type(FWL_WELL), pointer :: pFWL
+    integer(kind=AE_INT) :: iFWL
     real(kind=AE_REAL) :: rUnstressedHead
     real(kind=AE_REAL) :: rEfficiency
     logical :: lAdjustDischarge
@@ -362,7 +362,7 @@ contains
     do iWel = 1, wl0%iCount
       ! Create a well function in FWL for each well
       wel => wl0%Wells(iWel)
-      wel%pFWL => FWL_New(io, fwl, wel%cZ, wel%rDischarge, wel%rRadius, ELEM_WL0, iWel, -1, -1)
+      wel%iFWL = FWL_New(io, fwl, wel%cZ, wel%rDischarge, wel%rRadius, ELEM_WL0, iWel, -1, -1)
       if (wel%lPpWell) then
         wel%bwl => BWL_New(io, wel%cZ, wel%rRadius, wel%rScrBot, wel%rScrTop, &
                            rDOM_Base(io, aqu%dom, wel%cZ), &
@@ -407,7 +407,7 @@ contains
 
     do iWell = 1, wl0%iCount
       wel => wl0%Wells(iWell)
-      wel%pFWL%rDischarge = wel%rDischarge
+      fwl%Wells(wel%iFWL)%rDischarge = wel%rDischarge
     end do
 
     return
@@ -523,13 +523,13 @@ contains
     return
   end function WL0_AdjustDischarges
 
-  subroutine WL0_FindWell(io, wl0, iWellID, cZWell, rDischarge, rRadius, pFWL, lFound)
+  subroutine WL0_FindWell(io, wl0, iWellID, cZWell, rDischarge, rRadius, iFWL, lFound)
     !! subroutine WL0_FindWell
     !!
     !! Finds the well specified by the Well ID and returns its parameters
     !!
     !! Calling Sequence:
-    !!    lFound = lWL0_FindWell(io, wl0, iWellID, cZWell, rDischarge, rRadius, iFWLIndex)
+    !!    lFound = lWL0_FindWell(io, wl0, iWellID, cZWell, rDischarge, rRadius, iFWL)
     !!
     !! Arguments:
     !!   (in)    type(WL0_COLLECTION), pointer :: wl0
@@ -542,8 +542,8 @@ contains
     !!             The discharge of the well
     !!   (out)   real :: rRadius
     !!             The radius of the well
-    !!   (out)   type(FWL_WELL), pointer :: pFWL
-    !!             Pointer to the well entry in f_well
+    !!   (out)   integer :: iFWL
+    !!             Index of the well entry in f_well
     !!   (out)   logical :: lFound
     !!             .true. if the well was found
     !!             .false. if the well was not found
@@ -553,7 +553,7 @@ contains
     integer(kind=AE_INT), intent(in) :: iWellID
     complex(kind=AE_REAL), intent(out) :: cZWell
     real(kind=AE_REAL), intent(out) :: rRadius, rDischarge
-    type(FWL_WELL), pointer :: pFWL
+    integer(kind=AE_INT), intent(out) :: iFWL
     logical :: lFound
     type(IO_STATUS), pointer :: io
     ! [ LOCALS ]
@@ -573,7 +573,7 @@ contains
         cZWell = wel%cZ
         rDischarge = wel%rDischarge
         rRadius = wel%rRadius
-        pFWL => wel%pFWL
+        iFWL = wel%iFWL
       end if
     end do
 
@@ -648,7 +648,7 @@ contains
       wel%rCheckHead = rDOM_PotentialToHead(io, aqu%dom, real(cPot, AE_REAL), wel%cZ)
       if (.not. (wel%lDdn .and. wl0%lDdnEnabled)) then
         wel%rUnstressedHead = rDOM_PotentialToHead(io, aqu%dom, &
-            real(cPot - cFWL_Potential(io, aem%fwl, wel%cZ+wel%rRadius, wel%pFWL%iIndex, 1), AE_REAL), wel%cZ)
+            real(cPot - cFWL_Potential(io, aem%fwl, wel%cZ+wel%rRadius, wel%iFWL, 1), AE_REAL), wel%cZ)
       end if
     end do
 
@@ -759,7 +759,7 @@ contains
           wel%lAdjustDischarge = .false.
           wel%lDdn = .false.
           ! No FWL is declared here; see WL0_Setup
-          nullify(wel%pFWL)
+          wel%iFWL = 0
         case (kOpPPW)
           ! Partially-penetrating well info follows
           call IO_Assert(io, (wl0%iCount>0), "No current well to modify")
@@ -929,7 +929,7 @@ contains
         end if
 
         call HTML_StartRow()
-        call HTML_ColumnInteger((/i, wel%iID, wel%pFWL%iIndex/))
+        call HTML_ColumnInteger((/i, wel%iID, wel%iFWL/))
         call HTML_ColumnComplex((/cIO_WorldCoords(io, wel%cZ)/))
         call HTML_ColumnReal((/ wel%rDischarge, wel%rRadius, wel%rCheckHead, wel%rUnstressedHead, &
                                 wt_head, scr_head, rDdn /))

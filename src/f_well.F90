@@ -79,7 +79,6 @@ module f_well
     integer(kind=AE_INT) :: iElementString
     integer(kind=AE_INT) :: iElementVertex
     integer(kind=AE_INT) :: iElementFlag
-    integer(kind=AE_INT) :: iIndex
   end type FWL_WELL
 
 
@@ -164,14 +163,14 @@ contains
     ! Now, allocate space for the specified layer and initialize
     allocate(fwl%Wells(iMax), stat = iStat)
     call IO_Assert(io, (iStat == 0), "FWL_Alloc: Allocation failed")
-    fwl%Wells = FWL_WELL(cZERO, rZERO, rZERO, -1, -1, -1, -1, -1)
+    fwl%Wells = FWL_WELL(cZERO, rZERO, rZERO, -1, -1, -1, -1)
     fwl%iCount = 0
 
     return
   end subroutine FWL_Alloc
 
 
-  function FWL_New(io, fwl, cZc, rDischarge, rRadius, iElementType, iElementString, iElementVertex, iElementFlag) result(pRV)
+  function FWL_New(io, fwl, cZc, rDischarge, rRadius, iElementType, iElementString, iElementVertex, iElementFlag) result(iRV)
     !! function FWL_New
     !!
     !! Makes a new well entry. On call, the geometry and discharge of
@@ -207,9 +206,9 @@ contains
     integer(kind=AE_INT), intent(in) :: iElementFlag
     type(IO_STATUS), pointer :: io
     ! [ RETURN VALUE ]
-    type(FWL_WELL), pointer :: pRV
+    integer(kind=AE_INT) :: iRV
 
-    nullify(pRV)
+    iRV = 0
 
     if (io%lDebug) then
       call IO_Assert(io, (associated(fwl)), &
@@ -221,20 +220,20 @@ contains
     if (fwl%iCount >= size(fwl%Wells)) return
 
     fwl%iCount = fwl%iCount + 1
-    pRV => fwl%Wells(fwl%iCount)
-    pRV = FWL_WELL(cZc, rRadius, rDischarge, iElementType, iElementString, iElementVertex, iElementFlag, fwl%iCount)
+    fwl%Wells(fwl%iCount) = FWL_WELL(cZc, rRadius, rDischarge, iElementType, iElementString, iElementVertex, iElementFlag)
+    iRV = fwl%iCount
 
     return
   end function FWL_New
 
 
-  subroutine FWL_GetInfluence(io, fwl, iWhich, pWL1, iNWL, cPathZ, cOrientation, cF)
+  subroutine FWL_GetInfluence(io, fwl, iWhich, iWL1, iNWL, cPathZ, cOrientation, cF)
     !! subroutine FWL_GetInfluence
     !!
     !! Retrieves arrays of influence functions for use in matrix generation
     !!
     !! Calling Sequence:
-    !!    call FWL_GetInfluence(io, fwl, iWhich, pWL1, iNWL, cPathZ, cOrientation, cF)
+    !!    call FWL_GetInfluence(io, fwl, iWhich, iWL1, iNWL, cPathZ, cOrientation, cF)
     !!
     !! Arguments:
     !!   (in)    type(FWL_COLLECTION), pointer :: fwl
@@ -248,8 +247,8 @@ contains
     !!                INFLUENCE_Q   - Extraction rate
     !!                INFLUENCE_D   - Difference in potential
     !!                INFLUENCE_Z   - All zeroes
-    !!   (in)    type(FWL_WELL), pointer :: pWL1
-    !!             Pointer to the first well to be used
+    !!   (in)    integer :: iWL1
+    !!             Index of the first well to be used
     !!   (in)    integer :: iNWL
     !!             The number of consecutive wells to be computed
     !!   (in)    complex :: cPathZ(:)
@@ -261,18 +260,17 @@ contains
     !!             Orientation normal vector for iWhich = INFLUENCE_W
     !!   (out)   complex :: cF(1:iNWL, 3)
     !!             The returned influence functions.  Indexes 1:iNWL relate
-    !!             to the iNWL consecutive wells starting at pWL1%iIndex.
+    !!             to the iNWL consecutive wells starting at iWL1.
     !!
     ! [ ARGUMENTS ]
     type(FWL_COLLECTION), pointer :: fwl
-    integer(kind=AE_INT), intent(in) :: iWhich, iNWL
-    type(FWL_WELL), pointer :: pWL1
+    integer(kind=AE_INT), intent(in) :: iWhich, iWL1, iNWL
     complex(kind=AE_REAL), dimension(:), intent(in) :: cPathZ
     complex(kind=AE_REAL), intent(in) :: cOrientation
     complex(kind=AE_REAL), dimension(:, :, :), intent(out) :: cF
     type(IO_STATUS), pointer :: io
     ! [ LOCALS ]
-    integer(kind=AE_INT) :: iWL1, iWL2, i, j
+    integer(kind=AE_INT) :: iWL2, i, j
     real(kind=AE_REAL), dimension(1, 1) :: rF
     complex(kind=AE_REAL), dimension(1, 1) :: cW, cUnit
     type(FWL_WELL), pointer :: wel
@@ -280,36 +278,34 @@ contains
     if (io%lDebug) then
       call IO_Assert(io, (associated(fwl)), "FWL_GetInfluence: FWL_Create has not been called")
       call IO_Assert(io, (associated(fwl%Wells)), "FWL_GetInfluence: FWL_Alloc has not been called")
-      call IO_Assert(io, (associated(pWL1)), "FWL_GetInfluence: null pointer pWL1")
-      call IO_Assert(io, (pWL1%iIndex >= lbound(fwl%Wells, 1) .and. pWL1%iIndex <= ubound(fwl%Wells, 1)), &
+      call IO_Assert(io, (iWL1 >= lbound(fwl%Wells, 1) .and. iWL1 <= ubound(fwl%Wells, 1)), &
            "FWL_GetInfluence: Bad index range")
-      call IO_Assert(io, ((pWL1%iIndex+iNWL-1) >= lbound(fwl%Wells, 1) .and. (pWL1%iIndex+iNWL-1) <= ubound(fwl%Wells, 1)), &
+      call IO_Assert(io, ((iWL1+iNWL-1) >= lbound(fwl%Wells, 1) .and. (iWL1+iNWL-1) <= ubound(fwl%Wells, 1)), &
            "FWL_GetInfluence: Bad index range")
       call IO_Assert(io, (size(cF, 1) >= iNWL .and. size(cF, 2) >= 1), "FWL_GetInfluence: Invalid result vector")
     end if
-    iWL1 = pWL1%iIndex
 
     select case (iWhich)
       case (INFLUENCE_P)
         do i = 1, iNWL
-          wel => fwl%Wells(i)
+          wel => fwl%Wells(iWL1+i-1)
           cF(i, :, :) = cIWL_InfluenceP(cPathZ(1), wel%cZC)
         end do
       case (INFLUENCE_D)
         do i = 1, iNWL
-          wel => fwl%Wells(i)
+          wel => fwl%Wells(iWL1+i-1)
           cF(i, :, :) = cIWL_InfluenceP(cPathZ(1), wel%cZC) - cIWL_InfluenceP(cPathZ(2), wel%cZC)
         end do
       case (INFLUENCE_W)
         do i = 1, iNWL
-          wel => fwl%Wells(i)
+          wel => fwl%Wells(iWL1+i-1)
           cUnit = cOrientation/abs(cOrientation)
           cW = cIWL_InfluenceW(cPathZ(1), wel%cZC)
           cF(i, :, :) = cUnit * conjg(cW)
         end do
       case (INFLUENCE_F)
         do i = 1, iNWL
-          wel => fwl%Wells(i)
+          wel => fwl%Wells(iWL1+i-1)
           rF = rZERO
           do j = 1, ubound(cPathZ, 1)-1
             rF = rF + cIWL_InfluenceF(cPathZ(j), cPathZ(j+1), wel%cZC)
@@ -317,7 +313,7 @@ contains
           cF(i, :, :) = -cmplx(rZERO, rF, AE_REAL)
         end do
       case (INFLUENCE_G)
-        cF(i, :, :) = rZERO
+        cF = rZERO
       case (INFLUENCE_Q)
         do i = 1, iNWL
           cF(i, :, :) = rONE

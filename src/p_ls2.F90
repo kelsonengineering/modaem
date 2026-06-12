@@ -66,8 +66,8 @@ module p_ls2
     !!     The sink density (sigma) for the segment starting at this vertex
     !!   real :: rLength
     !!     The segment length
-    !!   type(FLS_LINESINK), pointer :: pFLS
-    !!     Pointer to the vertex entry in the FLS module. Note: nullified for the
+    !!   integer :: iFLS
+    !!     Index of the vertex entry in the FLS module. Note: set to 0 for the
     !!     last vertex of the string; an element is considered to extend from vertex
     !!     'i' to vertex 'i+1'.
     !!
@@ -79,7 +79,7 @@ module p_ls2
     real(kind=AE_REAL) :: rCPHead
     real(kind=AE_REAL) :: rStrength
     real(kind=AE_REAL) :: rLength
-    type(FLS_LINESINK), pointer :: pFLS
+    integer(kind=AE_INT) :: iFLS
     complex(kind=AE_REAL), dimension(1) :: cCPZ
     real(kind=AE_REAL) :: rCPDepth
     logical :: lEnabled
@@ -497,7 +497,7 @@ contains
         this_vtx => str%Vertices(iVtx)
         next_vtx => str%Vertices(iVtx+1)
         this_vtx%rLength = abs(next_vtx%cZ - this_vtx%cZ)
-        this_vtx%pFLS => FLS_New(io, fls, this_vtx%cZ, next_vtx%cZ, cZERO, ELEM_LS2, iStr, iVtx, -1)
+        this_vtx%iFLS = FLS_New(io, fls, this_vtx%cZ, next_vtx%cZ, cZERO, ELEM_LS2, iStr, iVtx, -1)
       end do
     end do
 
@@ -792,25 +792,25 @@ contains
       ! Get the appropriate influence functions for the boundary condition type
       select case (iEqType)
         case (EQN_HEAD)
-          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_BDYGHB)
-          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%pFLS, iNLS, (/rHALF*sum(cPathZ)/), cOrientation, cLSF(1:iNLS, :, :))
-          call FLS_GetInfluence(io, fls, INFLUENCE_F, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSW(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%iFLS, iNLS, (/rHALF*sum(cPathZ)/), cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_F, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSW(1:iNLS, :, :))
           cLSF = cLSF + rGhbResistance*cLSW
         case (EQN_FLOW)
-          call FLS_GetInfluence(io, fls, INFLUENCE_F, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_F, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_INHO)
-          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_DISCHARGE)
-          call FLS_GetInfluence(io, fls, INFLUENCE_W, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_W, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_RECHARGE)
-          call FLS_GetInfluence(io, fls, INFLUENCE_G, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_G, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_CONTINUITY)
-          call FLS_GetInfluence(io, fls, INFLUENCE_Q, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_Q, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_POTENTIALDIFF)
-          call FLS_GetInfluence(io, fls, INFLUENCE_D, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_D, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_TOTALFLOW)
-          call FLS_GetInfluence(io, fls, INFLUENCE_Z, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_Z, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
       end select
 
       do iVtx = 1, iNLS
@@ -1024,7 +1024,7 @@ contains
       str => ls2%Strings(iStr)
       do iVtx = 1, str%iNPts-1
         vtx => str%Vertices(iVtx)
-        vtx%pFLS%cSigma = cmplx(vtx%rStrength, rZERO, AE_REAL)
+        fls%Linesinks(vtx%iFLS)%cSigma = cmplx(vtx%rStrength, rZERO, AE_REAL)
       end do
     end do
 
@@ -1406,7 +1406,7 @@ contains
           if (str%iNPts > 1) then
             last_vtx%rLength = abs(this_vtx%cZ - last_vtx%cZ)
           end if
-          nullify(this_vtx%pFLS)
+          this_vtx%iFLS = 0
           this_vtx%rBaseFlow = rZERO
           this_vtx%rOverlandFlow = rZERO
           this_vtx%rStreamFlow = rZERO
@@ -1596,7 +1596,7 @@ contains
         do iVtx = 1, str%iNPts-1
           vtx => str%Vertices(iVtx)
           call HTML_StartRow()
-          call HTML_ColumnInteger((/iVtx, vtx%pFLS%iIndex/))
+          call HTML_ColumnInteger((/iVtx, vtx%iFLS/))
           call HTML_ColumnComplex((/cIO_WorldCoords(io, vtx%cZ)/))
           call HTML_ColumnReal((/vtx%rLength, vtx%rCPHead, str%rConductance, vtx%rCPDepth, &
           	   vtx%rStrength, rDOM_PotentialToHead(io, aem%dom, vtx%rCheckPot, vtx%cCPZ(1))/))

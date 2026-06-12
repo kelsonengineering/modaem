@@ -72,7 +72,6 @@ module f_linesink
     integer(kind=AE_INT) :: iElementString
     integer(kind=AE_INT) :: iElementVertex
     integer(kind=AE_INT) :: iElementFlag
-    integer(kind=AE_INT) :: iIndex
   end type FLS_LINESINK
 
 
@@ -125,14 +124,14 @@ contains
     allocate(fls%Linesinks(iMax), stat = iStat)
     call IO_Assert(io, (iStat == 0), "FLS_Create: allocation failed")
 
-    fls%Linesinks = FLS_LINESINK(cZERO, cmplx(rONE, rONE, AE_REAL), cZERO, -1, -1, -1, -1, -1)
+    fls%Linesinks = FLS_LINESINK(cZERO, cmplx(rONE, rONE, AE_REAL), cZERO, -1, -1, -1, -1)
     fls%iCount = 0
 
     return
   end function FLS_Create
 
 
-  function FLS_New(io, fls, cZ1, cZ2, cSigma, iElementType, iElementString, iElementVertex, iElementFlag) result(pRV)
+  function FLS_New(io, fls, cZ1, cZ2, cSigma, iElementType, iElementString, iElementVertex, iElementFlag) result(iRV)
     !! function FLS_New
     !!
     !! Makes a new linesink entry.  On call, the geometry and sink density of
@@ -168,9 +167,9 @@ contains
     integer(kind=AE_INT), intent(in) :: iElementFlag
     type(IO_STATUS), pointer :: io
     ! [ RETURN VALUE ]
-    type(FLS_LINESINK), pointer :: pRV
+    integer(kind=AE_INT) :: iRV
 
-    nullify(pRV)
+    iRV = 0
 
     if (io%lDebug) then
       call IO_Assert(io, (associated(fls)), "FLS_New: FLS_Create has not been called")
@@ -181,22 +180,22 @@ contains
     if (abs(cZ2-cZ1) <= rTINY) return
 
     fls%iCount = fls%iCount + 1
-    pRV => fls%Linesinks(fls%iCount)
-    pRV = FLS_LINESINK(rHALF*(cZ2+cZ1), rHALF*(cZ2-cZ1), cSigma, &
-                       iElementType, iElementString, iElementVertex, iElementFlag, fls%iCount)
+    fls%Linesinks(fls%iCount) = FLS_LINESINK(rHALF*(cZ2+cZ1), rHALF*(cZ2-cZ1), cSigma, &
+                                              iElementType, iElementString, iElementVertex, iElementFlag)
+    iRV = fls%iCount
 
     return
   end function FLS_New
 
 
-  subroutine FLS_GetInfluence(io, fls, iWhich, pLS1, iNLS, cPathZ, cOrientation, cF)
+  subroutine FLS_GetInfluence(io, fls, iWhich, iLS1, iNLS, cPathZ, cOrientation, cF)
     !! subroutine FLS_GetInfluence
     !!
     !! Retrieves arrays of influence functions for use in matrix generation,
     !! using the first-order linesink kernels from i_linesink.
     !!
     !! Calling Sequence:
-    !!    call FLS_GetInfluence(io, fls, iWhich, pLS1, iNLS, cPathZ, cOrientation, cF)
+    !!    call FLS_GetInfluence(io, fls, iWhich, iLS1, iNLS, cPathZ, cOrientation, cF)
     !!
     !! Arguments:
     !!   (in)    type(FLS_COLLECTION), pointer :: fls
@@ -210,8 +209,8 @@ contains
     !!                INFLUENCE_Q   - Extraction rate
     !!                INFLUENCE_D   - Difference in potential
     !!                INFLUENCE_Z   - All zeroes
-    !!   (in)    type(FLS_LINESINK), pointer :: pLS1
-    !!             Pointer to the first linesink to be used
+    !!   (in)    integer :: iLS1
+    !!             Index of the first linesink to be used
     !!   (in)    integer :: iNLS
     !!             The number of consecutive linesinks to be computed
     !!   (in)    complex :: cPathZ(:)
@@ -223,21 +222,20 @@ contains
     !!             Orientation normal vector for iWhich = INFLUENCE_W
     !!   (out)   complex :: cF(1:iNLS, 1, 1)
     !!             The returned influence functions.  Index 1:iNLS relates
-    !!             to the iNLS consecutive linesinks starting at pLS1%iIndex.
+    !!             to the iNLS consecutive linesinks starting at iLS1.
     !!             Only cF(i, 1, 1) is populated; the second and third dimensions
     !!             are present for calling-convention compatibility with other
     !!             GetInfluence routines.
     !!
     ! [ ARGUMENTS ]
     type(FLS_COLLECTION), pointer :: fls
-    integer(kind=AE_INT), intent(in) :: iWhich, iNLS
-    type(FLS_LINESINK), pointer :: pLS1
+    integer(kind=AE_INT), intent(in) :: iWhich, iLS1, iNLS
     complex(kind=AE_REAL), dimension(:), intent(in) :: cPathZ
     complex(kind=AE_REAL), intent(in) :: cOrientation
     complex(kind=AE_REAL), dimension(:, :, :), intent(out) :: cF
     type(IO_STATUS), pointer :: io
     ! [ LOCALS ]
-    integer(kind=AE_INT) :: iLS1, iLS2, i, j, iStat
+    integer(kind=AE_INT) :: iLS2, i, j, iStat
     complex(kind=AE_REAL), dimension(:), allocatable :: cMapZ1
     complex(kind=AE_REAL), dimension(:), allocatable :: cMapZ2
     complex(kind=AE_REAL) :: cUnit
@@ -247,17 +245,15 @@ contains
     if (io%lDebug) then
       call IO_Assert(io, (associated(fls)), "FLS_GetInfluence: FLS_Create has not been called")
       call IO_Assert(io, (associated(fls%Linesinks)), "FLS_GetInfluence: FLS_Create has not been called")
-      call IO_Assert(io, (associated(pLS1)), "FLS_GetInfluence: null pointer pLS1")
-      call IO_Assert(io, (pLS1%iIndex >= lbound(fls%Linesinks, 1) .and. pLS1%iIndex <= ubound(fls%Linesinks, 1)), &
+      call IO_Assert(io, (iLS1 >= lbound(fls%Linesinks, 1) .and. iLS1 <= ubound(fls%Linesinks, 1)), &
            "FLS_GetInfluence: Bad index range")
-      call IO_Assert(io, ((pLS1%iIndex+iNLS-1) >= lbound(fls%Linesinks, 1) .and. &
-                          (pLS1%iIndex+iNLS-1) <= ubound(fls%Linesinks, 1)), &
+      call IO_Assert(io, ((iLS1+iNLS-1) >= lbound(fls%Linesinks, 1) .and. &
+                          (iLS1+iNLS-1) <= ubound(fls%Linesinks, 1)), &
            "FLS_GetInfluence: Bad index range")
       call IO_Assert(io, (size(cF, 1) >= iNLS .and. size(cF, 2) >= 1 .and. size(cF, 3) >= 1), &
            "FLS_GetInfluence: Invalid result array")
     end if
 
-    iLS1 = pLS1%iIndex
     iLS2 = iLS1+iNLS-1
     allocate(cMapZ1(iLS1:iLS2), cMapZ2(iLS1:iLS2), stat = iStat)
     call IO_Assert(io, (iStat == 0), "FLS_GetInfluence: Allocation failed")

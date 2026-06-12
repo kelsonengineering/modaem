@@ -117,7 +117,7 @@ contains
   end function FAS_Create
 
 
-  function FAS_New(io, fas, cZ, iNPts, rN, iElementType, iElementString) result(pRV)
+  function FAS_New(io, fas, cZ, iNPts, rN, iElementType, iElementString) result(iRV)
     !! function FAS_New
     !!
     !! Registers a new polygon area sink in the collection.
@@ -143,11 +143,11 @@ contains
     integer(kind=AE_INT), intent(in) :: iElementType, iElementString
     type(IO_STATUS), pointer :: io
     ! [ RETURN VALUE ]
-    type(FAS_AREASINK), pointer :: pRV
+    integer(kind=AE_INT) :: iRV
     ! [ LOCALS ]
     integer(kind=AE_INT) :: iStat
 
-    nullify(pRV)
+    iRV = 0
 
     if (io%lDebug) then
       call IO_Assert(io, (associated(fas)), "FAS_New: FAS_Create has not been called")
@@ -157,14 +157,14 @@ contains
     if (fas%iNAS >= size(fas%AreaSinks)) return
 
     fas%iNAS = fas%iNAS + 1
-    pRV => fas%AreaSinks(fas%iNAS)
-    pRV%iNPts = iNPts
-    pRV%rN = rN
-    pRV%iElementType = iElementType
-    pRV%iElementString = iElementString
-    allocate(pRV%poly(iNPts), stat=iStat)
+    fas%AreaSinks(fas%iNAS)%iNPts = iNPts
+    fas%AreaSinks(fas%iNAS)%rN = rN
+    fas%AreaSinks(fas%iNAS)%iElementType = iElementType
+    fas%AreaSinks(fas%iNAS)%iElementString = iElementString
+    allocate(fas%AreaSinks(fas%iNAS)%poly(iNPts), stat=iStat)
     call IO_Assert(io, (iStat == 0), "FAS_New: Allocation failed")
-    pRV%poly = cZ(1:iNPts)
+    fas%AreaSinks(fas%iNAS)%poly = cZ(1:iNPts)
+    iRV = fas%iNAS
 
     return
   end function FAS_New

@@ -70,8 +70,8 @@ module p_as0
     !!     The exfiltration rate
     !!   integer :: iNPts
     !!     The number of vertices actually in use
-    !!   type(FWL_WELL), pointer :: pFWL
-    !!     Pointer to the string entry in the FWL module. The well extracts the
+    !!   integer :: iFWL
+    !!     Index of the string entry in the FWL module. The well extracts the
     !!     total extraction rate for the string.
     !!   integer :: iID
     !!     The ID number for the string
@@ -81,7 +81,7 @@ module p_as0
     real(kind=AE_REAL) :: rArea
     real(kind=AE_REAL) :: rN
     integer(kind=AE_INT) :: iNPts
-    type(FWL_WELL), pointer :: pFWL
+    integer(kind=AE_INT) :: iFWL
     integer(kind=AE_INT) :: iID
     ! Active area of the area sink
     real(kind=AE_REAL) :: rActiveArea
@@ -394,8 +394,7 @@ contains
     complex(kind=AE_REAL) :: cZ0, cZC, cRho1, cRho2, cRho3
     complex(kind=AE_REAL), dimension(2) :: seg
     type(AS0_STRING), pointer :: str
-    type(FDP_DIPOLE), pointer :: pTempDP
-    type(FAS_AREASINK), pointer :: pTempFAS
+    integer(kind=AE_INT) :: iTempFAS
 
     if (io%lDebug) then
       call IO_Assert(io, (associated(as0)), &
@@ -428,16 +427,15 @@ contains
         rPsiJump = str%rN * rInfl(1, 1)
         cRho3 = cmplx(real(cRho1)-rPsiJump, -rPotJump, AE_REAL)
         ! Now, make the dipole!
-        pTempDP => FDP_New(io, fdp, seg(1), seg(2), (/cRho1, cRho2, cRho3/), ELEM_AS0, iStr, iSeg, -1)
-        str%iFDPIndex(iSeg) = pTempDP%iIndex
+        str%iFDPIndex(iSeg) = FDP_New(io, fdp, seg(1), seg(2), (/cRho1, cRho2, cRho3/), ELEM_AS0, iStr, iSeg, -1)
         cRho1 = cRho3                               ! Move on to the next one with this Rho value
       end do
 
       ! Put a well at the end of the string
-      str%pFWL => FWL_New(io, fwl, cZ0, real(cRho3), rZERO, ELEM_AS0, iStr, -1, -1)
+      str%iFWL = FWL_New(io, fwl, cZ0, real(cRho3), rZERO, ELEM_AS0, iStr, -1, -1)
 
       ! Register the polygon in the FAS collection for inside-polygon computation
-      pTempFAS => FAS_New(io, fas, str%poly, str%iNPts, str%rN, ELEM_AS0, iStr)
+      iTempFAS = FAS_New(io, fas, str%poly, str%iNPts, str%rN, ELEM_AS0, iStr)
 
     end do
 
@@ -574,7 +572,7 @@ contains
           allocate(str%poly(iMaxVtx), stat = iStat)
           call IO_Assert(io, (iStat == 0), "AS0_Read: Allocation failed")
           ! Made it!
-          nullify(str%pFWL)          ! No FWL function yet!
+          str%iFWL = 0          ! No FWL function yet!
           str%rN = rN
           str%iID = iID
           str%iNPts = 0      ! Initialize the vertex counter

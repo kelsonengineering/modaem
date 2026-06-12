@@ -82,7 +82,6 @@ module f_dipole
     integer(kind=AE_INT) :: iElementString
     integer(kind=AE_INT) :: iElementVertex
     integer(kind=AE_INT) :: iElementFlag
-    integer(kind=AE_INT) :: iIndex
   end type FDP_DIPOLE
 
 
@@ -135,14 +134,14 @@ contains
     allocate(fdp%Dipoles(iMax), stat = iStat)
     call IO_Assert(io, (iStat == 0), "FDP_Create: allocation failed")
 
-    fdp%Dipoles = FDP_DIPOLE(cZERO, cmplx(rONE, rONE, AE_REAL), (/cZERO, cZERO, cZERO/), -1, -1, -1, -1, -1)
+    fdp%Dipoles = FDP_DIPOLE(cZERO, cmplx(rONE, rONE, AE_REAL), (/cZERO, cZERO, cZERO/), -1, -1, -1, -1)
     fdp%iCount = 0
 
     return
   end function FDP_Create
 
 
-  function FDP_New(io, fdp, cZ1, cZ2, cRho, iElementType, iElementString, iElementVertex, iElementFlag) result(pRV)
+  function FDP_New(io, fdp, cZ1, cZ2, cRho, iElementType, iElementString, iElementVertex, iElementFlag) result(iRV)
     !! function FDP_New
     !!
     !! Makes a new dipole entry. On call, the geometry and strengths of
@@ -178,9 +177,9 @@ contains
     integer(kind=AE_INT), intent(in) :: iElementFlag
     type(IO_STATUS), pointer :: io
     ! [ RETURN VALUE ]
-    type(FDP_DIPOLE), pointer :: pRV
+    integer(kind=AE_INT) :: iRV
 
-    nullify(pRV)
+    iRV = 0
 
     if (io%lDebug) then
       call IO_Assert(io, (associated(fdp)), "FDP_New: FDP_Create has not been called")
@@ -192,21 +191,21 @@ contains
     if (abs(cZ2-cZ1) <= rTINY) return
 
     fdp%iCount = fdp%iCount + 1
-    pRV => fdp%Dipoles(fdp%iCount)
-    pRV = FDP_DIPOLE(rHALF*(cZ2+cZ1), rHALF*(cZ2-cZ1), cRho, iElementType, iElementString, iElementVertex, iElementFlag, fdp%iCount)
+    fdp%Dipoles(fdp%iCount) = FDP_DIPOLE(rHALF*(cZ2+cZ1), rHALF*(cZ2-cZ1), cRho, iElementType, iElementString, iElementVertex, iElementFlag)
+    iRV = fdp%iCount
 
     return
   end function FDP_New
 
 
-  subroutine FDP_GetInfluence_IDP(io, fdp, iWhich, pDP1, iNDP, cPathZ, cOrientation, cF)
+  subroutine FDP_GetInfluence_IDP(io, fdp, iWhich, iDP1, iNDP, cPathZ, cOrientation, cF)
     !! subroutine FDP_GetInfluence_IDP
     !!
     !! Retrieves arrays of influence functions for use in matrix generation,
     !! using the second-order dipole kernel.
     !!
     !! Calling Sequence:
-    !!    call FDP_GetInfluence_IDP(io, fdp, iWhich, pDP1, iNDP, cPathZ, cOrientation, cF)
+    !!    call FDP_GetInfluence_IDP(io, fdp, iWhich, iDP1, iNDP, cPathZ, cOrientation, cF)
     !!
     !! Arguments:
     !!   (in)    type(FDP_COLLECTION), pointer :: fdp
@@ -222,8 +221,8 @@ contains
     !!                INFLUENCE_J   - Jump magnitude
     !!                INFLUENCE_D   - Difference in potential
     !!                INFLUENCE_Z   - All zeroes
-    !!   (in)    type(FDP_DIPOLE), pointer :: pDP1
-    !!             Pointer to the first dipole to be used
+    !!   (in)    integer :: iDP1
+    !!             Index of the first dipole to be used
     !!   (in)    integer :: iNDP
     !!             The number of consecutive dipoles to be computed
     !!   (in)    complex :: cPathZ(:)
@@ -235,20 +234,19 @@ contains
     !!             Orientation normal vector for iWhich = INFLUENCE_W
     !!   (out)   complex :: cF(1:iNDP, 3)
     !!             The returned influence functions.  Indexes 1:iNDP relate
-    !!             to the iNDP consecutive dipoles starting at pDP1%iIndex.  Elements
+    !!             to the iNDP consecutive dipoles starting at iDP1.  Elements
     !!             cF(:, 1), cF(:, 2), cF(:, 3) are the coefficients for the first
     !!             end, center and second end of the dipole, respectively.
     !!
     ! [ ARGUMENTS ]
     type(FDP_COLLECTION), pointer :: fdp
-    integer(kind=AE_INT), intent(in) :: iWhich, iNDP
-    type(FDP_DIPOLE), pointer :: pDP1
+    integer(kind=AE_INT), intent(in) :: iWhich, iDP1, iNDP
     complex(kind=AE_REAL), dimension(:), intent(in) :: cPathZ
     complex(kind=AE_REAL), intent(in) :: cOrientation
     complex(kind=AE_REAL), dimension(:, :, :), intent(out) :: cF
     type(IO_STATUS), pointer :: io
     ! [ LOCALS ]
-    integer(kind=AE_INT) :: iDP1, iDP2, i, j, iStat
+    integer(kind=AE_INT) :: iDP2, i, j, iStat
     complex(kind=AE_REAL), dimension(:), allocatable :: cMapZ1
     complex(kind=AE_REAL), dimension(:), allocatable :: cMapZ2
     real(kind=AE_REAL), dimension(:), allocatable :: rX
@@ -259,10 +257,9 @@ contains
     if (io%lDebug) then
       call IO_Assert(io, (associated(fdp)), "FDP_GetInfluence_IDP: FDP_Create has not been called")
       call IO_Assert(io, (associated(fdp%Dipoles)), "FDP_GetInfluence_IDP: FDP_Alloc has not been called")
-      call IO_Assert(io, (associated(pDP1)), "FDP_GetInfluence_IDP: null pointer pDP1")
-      call IO_Assert(io, (pDP1%iIndex >= lbound(fdp%Dipoles, 1) .and. pDP1%iIndex <= ubound(fdp%Dipoles, 1)), &
+      call IO_Assert(io, (iDP1 >= lbound(fdp%Dipoles, 1) .and. iDP1 <= ubound(fdp%Dipoles, 1)), &
            "FDP_GetInfluence_IDP: Bad index range")
-      call IO_Assert(io, ((pDP1%iIndex+iNDP-1) >= lbound(fdp%Dipoles, 1) .and. (pDP1%iIndex+iNDP-1) <= ubound(fdp%Dipoles, 1)), &
+      call IO_Assert(io, ((iDP1+iNDP-1) >= lbound(fdp%Dipoles, 1) .and. (iDP1+iNDP-1) <= ubound(fdp%Dipoles, 1)), &
            "FDP_GetInfluence_IDP: Bad index range")
       call IO_Assert(io, (size(cF, 1) >= iNDP .and. size(cF, 2) >= 3 .and. size(cF, 3) >= 1), &
            "FDP_GetInfluence_IDP: Invalid result vector")
@@ -270,7 +267,6 @@ contains
 
     ! It is assumed that the caller has eliminated the potential for a singularity
     ! by selecting appropriate control points
-    iDP1 = pDP1%iIndex
     iDP2 = iDP1+iNDP-1
     allocate(cMapZ1(iDP1:iDP2), cMapZ2(iDP1:iDP2), rX(iDP1:iDP2), stat = iStat)
     call IO_Assert(io, (iStat == 0), "FDP_GetInfluence_IDP: Allocation failed")
@@ -741,7 +737,7 @@ contains
     !!             The location to be investigated
     !!
     ! [ ARGUMENTS ]
-    type(FDP_DIPOLE), pointer :: dip
+    type(FDP_DIPOLE), intent(in) :: dip
     complex(kind=AE_REAL), intent(in) :: cZ
     type(IO_STATUS), pointer :: io
     ! [ RETURN VALUE ]
@@ -749,10 +745,6 @@ contains
     ! [ LOCALS ]
     complex(kind=AE_REAL), dimension(3, 1) :: cJ
     complex(kind=AE_REAL) :: cMapZ
-
-    if (io%lDebug) then
-      call IO_Assert(io, (associated(dip)), "FDP_PotentialJump: null dipole pointer")
-    end if
 
     cMapZ = (cZ - dip%cZC) / dip%cZL
     cJ = cIDP_InfluenceJ(real(cMapZ))

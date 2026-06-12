@@ -57,14 +57,14 @@ module p_pd0
     !!     and negative indicates injection.
     !!   integer :: iID
     !!     Identification label for the pond(for interaction with e.g. GUIs)
-    !!   type(FPD_POND), pointer :: pFPD
-    !!     Pointer to the pond entry in the FPD module
+    !!   integer :: iFPD
+    !!     Index of the pond entry in the FPD module
     !!
     complex(kind=AE_REAL) :: cZ
     real(kind=AE_REAL) :: rGamma
     real(kind=AE_REAL) :: rRadius
     integer(kind=AE_INT) :: iID
-    type(FPD_POND), pointer :: pFPD
+    integer(kind=AE_INT) :: iFPD
   end type PD0_POND
 
   type :: PD0_COLLECTION
@@ -325,7 +325,7 @@ contains
     do i = 1, pd0%iCount
       ! Create a pond function in FPD for each pond
       pnd => pd0%Ponds(i)
-      pnd%pFPD => FPD_New(io, fpd, pnd%cZ, pnd%rGamma, pnd%rRadius, ELEM_PD0, i, -1, -1)
+      pnd%iFPD = FPD_New(io, fpd, pnd%cZ, pnd%rGamma, pnd%rRadius, ELEM_PD0, i, -1, -1)
     end do
 
     return
@@ -470,7 +470,7 @@ contains
           pnd%rGamma = rGamma
           pnd%iID = iID
           ! No FPD is declared here; see PD0_Setup
-          nullify(pnd%pFPD)
+          pnd%iFPD = 0
         case (kOpEND)
           ! EOD mark was found. Exit the file parser.
           exit
@@ -568,7 +568,7 @@ contains
       do i = 1, pd0%iCount
         pnd => pd0%Ponds(i)
         call HTML_StartRow()
-        call HTML_ColumnInteger((/i, pnd%iID, pnd%pFPD%iIndex/))
+        call HTML_ColumnInteger((/i, pnd%iID, pnd%iFPD/))
         call HTML_ColumnComplex((/cIO_WorldCoords(io, pnd%cZ)/))
         call HTML_ColumnReal((/pnd%rGamma, pnd%rRadius/))
         call HTML_EndRow()

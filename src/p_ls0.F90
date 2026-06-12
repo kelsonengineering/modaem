@@ -54,14 +54,14 @@ module p_ls0
     !!     The complex coordinate of the vertex
     !!   real :: rSigma
     !!     The sink density at the vertex
-    !!   type(FLS_LINESINK), pointer :: pFLS
-    !!     Pointer to the vertex entry in the FLS module. Note: nullified for the
+    !!   integer :: iFLS
+    !!     Index of the vertex entry in the FLS module. Note: set to 0 for the
     !!     last vertex of the string; an element is considered to extend from vertex
     !!     'i' to vertex 'i+1'.
     !!
     complex(kind=AE_REAL) :: cZ
     real(kind=AE_REAL) :: rSigma
-    type(FLS_LINESINK), pointer :: pFLS
+    integer(kind=AE_INT) :: iFLS
     real(kind=AE_REAL) :: rCheckHead
   end type LS0_VERTEX
 
@@ -377,8 +377,8 @@ contains
         this_vtx => str%Vertices(iVtx)
         next => str%Vertices(iVtx+1)
         rSigma = rHALF * (this_vtx%rSigma + next%rSigma)
-        this_vtx%pFLS => FLS_New(io, fls, this_vtx%cZ, next%cZ, &
-                                 cmplx(rSigma, rZERO, AE_REAL), ELEM_LS0, iStr, iVtx, -1)
+        this_vtx%iFLS = FLS_New(io, fls, this_vtx%cZ, next%cZ, &
+                                cmplx(rSigma, rZERO, AE_REAL), ELEM_LS0, iStr, iVtx, -1)
       end do
     end do
 
@@ -528,7 +528,7 @@ contains
             prev => str%Vertices(str%iNPts-1)
             prev%rSigma = rIO_LocalLength(io, rSigma, vtx%cZ-prev%cZ)
           end if
-          nullify(vtx%pFLS)
+          vtx%iFLS = 0
         case (kOpEND)
           ! EOD mark was found. Exit the file parser.
           exit
@@ -678,7 +678,7 @@ contains
           next => str%Vertices(iVtx+1)
           rSigma = rIO_WorldLength(io, vtx%rSigma, next%cZ-vtx%cZ)
           call HTML_StartRow()
-          call HTML_ColumnInteger((/iVtx, vtx%pFLS%iIndex/))
+          call HTML_ColumnInteger((/iVtx, vtx%iFLS/))
           call HTML_ColumnComplex((/cIO_WorldCoords(io, vtx%cZ)/))
           call HTML_ColumnReal((/rSigma, vtx%rCheckHead/))
           call HTML_EndRow()

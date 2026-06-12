@@ -9,6 +9,7 @@ add_executable(modaem
     u_matrix.F90
     u_polygon.F90
     # Functional elements
+    f_areasink.F90
     f_bwl.F90
     f_dipole.F90
     f_linesink.F90
@@ -28,7 +29,7 @@ add_executable(modaem
     p_cw0.F90
     a_ext.F90
     p_hb0.F90
-    m_inq.F90
+    a_inq.F90
     p_ls0.F90
     p_ls1.F90
     p_ls2.F90
@@ -36,6 +37,7 @@ add_executable(modaem
     p_pd0.F90
     p_wl0.F90
     p_wl1.F90
+    p_packages.F90
     # Application modules
     a_grid.F90
     a_obs.F90

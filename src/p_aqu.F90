@@ -75,11 +75,11 @@ module p_aqu
     !!     The complex coordinate of the vertex
     !!   real :: rStrength(3)
     !!     The doublet strength at the vertex
-    !!   type(FDP_DIPOLE), pointer :: pFDP
-    !!     Pointer to the vertex entry in the FDP module.
+    !!   integer :: iFDP
+    !!     Index of the vertex entry in the FDP module.
     !!
     complex(kind=AE_REAL) :: cZ
-    type(FDP_DIPOLE), pointer :: pFDP
+    integer(kind=AE_INT) :: iFDP
     real(kind=AE_REAL), dimension(3) :: rStrength
     real(kind=AE_REAL), dimension(3) :: rCheckPot
     real(kind=AE_REAL), dimension(3) :: rLeftH
@@ -166,7 +166,7 @@ module p_aqu
     complex(kind=AE_REAL) :: cFSZ2        ! Location of a "control point" at the second end
     integer(kind=AE_INT) :: iEqIndex
     real(kind=AE_REAL) :: rSaveSpecHead   ! Saves the user-specified head
-    type(FLS_LINESINK), pointer :: pFLS   ! Pointer into aem%fls for this element
+    integer(kind=AE_INT) :: iFLS          ! Index into aem%fls for this element
   end type AQU_BDYELEMENT
 
 
@@ -403,7 +403,7 @@ contains
           vtx%cZ = dom%cZ(iVtx)
           vtx%rStrength = rZERO
           vtx%rCheckPot = rZERO
-          nullify(vtx%pFDP)
+          vtx%iFDP = 0
         end do
         str%iLeftID = dom%iInsideDomain
         str%iRightID = dom%iOutsideDomain
@@ -564,7 +564,7 @@ contains
       aqu%BdyElements(1:aqu%iNBdy)%cZL = rHALF * (aqu%BdyElements(1:aqu%iNBdy)%cZ2 - aqu%BdyElements(1:aqu%iNBdy)%cZ1)
       do iBdy = 1, aqu%iNBdy
         bdy => aqu%BdyElements(iBdy)
-        bdy%pFLS => FLS_New(io, fls, bdy%cZ1, bdy%cZ2, cZERO, ELEM_AQU, kAQUBoundary, iBdy, 0)
+        bdy%iFLS = FLS_New(io, fls, bdy%cZ1, bdy%cZ2, cZERO, ELEM_AQU, kAQUBoundary, iBdy, 0)
       end do
     end if
 
@@ -582,11 +582,11 @@ contains
         cZ1 = vtx%cZ
         if (iVtx < str%iNPts) then
           cZ2 = str%Vertices(iVtx+1)%cZ
-          vtx%pFDP => FDP_New(io, fdp, cZ1, cZ2, (/cZERO, cZERO, cZERO/), ELEM_IN0, iStr, iVtx, -1)
+          vtx%iFDP = FDP_New(io, fdp, cZ1, cZ2, (/cZERO, cZERO, cZERO/), ELEM_IN0, iStr, iVtx, -1)
         else
           if (str%lClosed) then
             cZ2 = str%Vertices(1)%cZ
-            vtx%pFDP => FDP_New(io, fdp, cZ1, cZ2, (/cZERO, cZERO, cZERO/), ELEM_IN0, iStr, iVtx, -1)
+            vtx%iFDP = FDP_New(io, fdp, cZ1, cZ2, (/cZERO, cZERO, cZERO/), ELEM_IN0, iStr, iVtx, -1)
           end if
         end if
       end do
@@ -925,25 +925,25 @@ contains
       ! Get the appropriate influence functions for the boundary condition type
       select case (iEqType)
         case (EQN_HEAD)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
         case (EQN_BDYGHB)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%pFDP, iNDP, (/rHALF*sum(cPathZ)/), cOrientation, cDPF(1:iNDP, :, :))
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_F, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, cDPW(1:iNDP, :, :))
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%iFDP, iNDP, (/rHALF*sum(cPathZ)/), cOrientation, cDPF(1:iNDP, :, :))
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_F, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, cDPW(1:iNDP, :, :))
           cDPF = cDPF + rGhbFactor*cDPW
         case (EQN_FLOW)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_F, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_F, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
         case (EQN_INHO)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_P, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
         case (EQN_DISCHARGE)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_W, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_W, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
         case (EQN_RECHARGE)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_G, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_G, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
         case (EQN_CONTINUITY)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_Q, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_Q, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
         case (EQN_POTENTIALDIFF)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_D, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_D, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
         case (EQN_TOTALFLOW)
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_Z, str%Vertices(1)%pFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_Z, str%Vertices(1)%iFDP, iNDP, cPathZ, cOrientation, cDPF(1:iNDP, :, :))
       end select
 
       do iVtx = 1, iNDP
@@ -979,7 +979,7 @@ contains
             (iElementType == ELEM_IN0) .and. &
             (iElementString == iStr) .and. &
             (iElementVertex == iVtx)) then
-          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_J, str%Vertices(iVtx)%pFDP, 1, cPathZ(1:1), cOrientation, cDPJ)
+          call FDP_GetInfluence_IDP(io, fdp, INFLUENCE_J, str%Vertices(iVtx)%iFDP, 1, cPathZ(1:1), cOrientation, cDPJ)
           ! Vertex 1 contribution
           rARow(iBaseCol) = rARow(iBaseCol)   - this_vtx%rRightT(1)*aimag(cDPJ(1, 1, 1))
           ! Center contribution
@@ -1182,7 +1182,7 @@ contains
                  (str%rLeftB-str%rRightB + rHALF*(vtx%rLeftH(iElementFlag)-vtx%rRightH(iElementFlag)))
         else
           rRHS = - (vtx%rLeftT(iElementFlag) - vtx%rRightT(iElementFlag)) * vtx%rCheckPot(iElementFlag) - &
-                 vtx%rRightT(iElementFlag) * rFDP_PotentialJump(io, vtx%pFDP, vtx%cCPZ(iElementFlag)) + &
+                 vtx%rRightT(iElementFlag) * rFDP_PotentialJump(io, fdp%Dipoles(vtx%iFDP), vtx%cCPZ(iElementFlag)) + &
                  vtx%rLeftT(iElementFlag) * vtx%rRightT(iElementFlag) * &
                  (str%rLeftB-str%rRightB + rHALF*(vtx%rLeftH(iElementFlag)-vtx%rRightH(iElementFlag)))
         end if
@@ -1192,7 +1192,7 @@ contains
   end function rAQU_ComputeRHS
 
 
-  subroutine AQU_StoreResult(io, aqu, rValue, iElementType, iElementString, iElementVertex, iElementFlag, lDirect)
+  subroutine AQU_StoreResult(io, aqu, fls, rValue, iElementType, iElementString, iElementVertex, iElementFlag, lDirect)
     !! subroutine AQU_StoreResult
     !!
     !! Stores the results of a solution for a single equation associated with
@@ -1200,6 +1200,7 @@ contains
     !!
     ! [ ARGUMENTS ]
     type(AQU_COLLECTION), pointer :: aqu
+    type(FLS_COLLECTION), pointer :: fls
     real(kind=AE_REAL), intent(in) :: rValue
     integer(kind=AE_INT), intent(in) :: iElementType
     integer(kind=AE_INT), intent(in) :: iElementString
@@ -1232,8 +1233,8 @@ contains
             else
               this%rStrength = this%rStrength + rValue
             end if
-            if (associated(this%pFLS)) &
-              this%pFLS%cSigma = cmplx(this%rStrength, rZERO, AE_REAL)
+            if (this%iFLS /= 0) &
+              fls%Linesinks(this%iFLS)%cSigma = cmplx(this%rStrength, rZERO, AE_REAL)
         end select
       case (ELEM_IN0)
         ! Store inhomogeneity result (was IN0_StoreResult)
@@ -1308,7 +1309,7 @@ contains
             next_vtx => str%Vertices(1)
           end if
           cRho3 = cmplx(rZERO, next_vtx%rStrength(1), AE_REAL)
-          this_vtx%pFDP%cRho = (/cRho1, cRho2, cRho3/)
+          fdp%Dipoles(this_vtx%iFDP)%cRho = (/cRho1, cRho2, cRho3/)
         end do
       else
         do iVtx = 1, str%iNPts-1
@@ -1321,7 +1322,7 @@ contains
           else
             cRho3 = cmplx(rZERO, this_vtx%rStrength(3), AE_REAL)
           end if
-          this_vtx%pFDP%cRho = (/cRho1, cRho2, cRho3/)
+          fdp%Dipoles(this_vtx%iFDP)%cRho = (/cRho1, cRho2, cRho3/)
         end do
       end if
     end do
@@ -1333,9 +1334,10 @@ contains
   end subroutine AQU_Update
 
 
-  subroutine AQU_ComputeCheck(io, aqu, aem, lLinearize)
+  subroutine AQU_ComputeCheck(io, aqu, fdp, aem, lLinearize)
     !! Updates check potentials, fluxes, and linearization for all AQU elements.
     type(AQU_COLLECTION), pointer :: aqu
+    type(FDP_COLLECTION), pointer :: fdp
     type(AEM_DOMAIN), pointer :: aem
     logical, intent(in) :: lLinearize
     type(IO_STATUS), pointer :: io
@@ -1394,7 +1396,7 @@ contains
             end if
           end if
           vtx%rError(iFlag) = -(vtx%rLeftT(iFlag) - vtx%rRightT(iFlag)) * vtx%rCheckPot(iFlag) - &
-              vtx%rRightT(iFlag) * rFDP_PotentialJump(io, vtx%pFDP, vtx%cCPZ(iFlag)) + &
+              vtx%rRightT(iFlag) * rFDP_PotentialJump(io, fdp%Dipoles(vtx%iFDP), vtx%cCPZ(iFlag)) + &
               vtx%rLeftT(iFlag) * vtx%rRightT(iFlag) * &
               (str%rLeftB - str%rRightB + rHALF*(vtx%rLeftH(iFlag) - vtx%rRightH(iFlag)))
         end do
@@ -1564,7 +1566,7 @@ contains
               b%lFSHeadSpec = .false.
               b%cFSZ1 = cZERO; b%cFSZ2 = cZERO
               b%iEqIndex = 0; b%rSaveSpecHead = rZERO
-              nullify(b%pFLS)
+              b%iFLS = 0
             end associate
           end do
           aqu%iNBdy = 0
@@ -1630,7 +1632,7 @@ contains
       vtx%cZ = cZERO
       vtx%rStrength = rZERO
       vtx%rCheckPot(:) = rZERO
-      nullify(vtx%pFDP)
+      vtx%iFDP = 0
     end do
 
     return
@@ -1821,8 +1823,8 @@ contains
           call HTML_StartRow()
           call HTML_ColumnInteger((/iVtx/))
           call HTML_ColumnComplex((/cIO_WorldCoords(io, vtx%cZ)/))
-          if (associated(vtx%pFDP)) then
-            call HTML_ColumnInteger((/vtx%pFDP%iIndex/))
+          if (vtx%iFDP /= 0) then
+            call HTML_ColumnInteger((/vtx%iFDP/))
           else
             call HTML_ColumnText((/'--'/))
           end if

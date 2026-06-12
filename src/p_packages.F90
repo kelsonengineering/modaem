@@ -502,10 +502,10 @@ contains
 
       select case (iElementType)
         case (ELEM_AQU)
-          call AQU_StoreResult(io, pkg%aqu, rRelaxation*rValue, &
+          call AQU_StoreResult(io, pkg%aqu, pkg%aem%fls, rRelaxation*rValue, &
                iElementType, iElementString, iElementVertex, iElementFlag, lDirect)
         case (ELEM_IN0)
-          call AQU_StoreResult(io, pkg%aqu, rRelaxation*rValue, &
+          call AQU_StoreResult(io, pkg%aqu, pkg%aem%fls, rRelaxation*rValue, &
                iElementType, iElementString, iElementVertex, iElementFlag, lDirect)
         case (ELEM_LS1)
           call LS1_StoreResult(io, pkg%ls1, rRelaxation*rValue, &
@@ -682,7 +682,7 @@ contains
     logical, intent(in) :: lLinearize
     type(IO_STATUS), pointer :: io
 
-    call AQU_ComputeCheck(io, pkg%aqu, pkg%aem, lLinearize)
+    call AQU_ComputeCheck(io, pkg%aqu, pkg%aem%fdp, pkg%aem, lLinearize)
     call WL0_ComputeCheck(io, pkg%wl0, pkg%aem, pkg%aqu)
     call WL1_ComputeCheck(io, pkg%wl1, pkg%aem, pkg%aqu)
     call LS0_ComputeCheck(io, pkg%ls0, pkg%aem)

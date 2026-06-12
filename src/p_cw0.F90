@@ -44,8 +44,8 @@ module p_cw0
     !!   real :: rSpecValue
     !!     The 'specified value' (potential difference between this vertex and the
     !!     next one) for this iteration
-    !!   type(FLS_LINESINK), pointer :: pFLS
-    !!     Pointer to the vertex entry in the FLS module. Note: set to NULL for the
+    !!   integer :: iFLS
+    !!     Index of the vertex entry in the FLS module. Note: set to 0 for the
     !!     last vertex of the string; an element is considered to extend from vertex
     !!     'i' to vertex 'i+1'.
     !!   real :: rCheck
@@ -57,7 +57,7 @@ module p_cw0
     real(kind=AE_REAL) :: rStrength
     real(kind=AE_REAL) :: rLength
     real(kind=AE_REAL) :: rSpecValue
-    type(FLS_LINESINK), pointer :: pFLS
+    integer(kind=AE_INT) :: iFLS
     real(kind=AE_REAL) :: rCheck
     real(kind=AE_REAL) :: rTransmissivity
     real(kind=AE_REAL) :: rResistanceTerm
@@ -442,14 +442,14 @@ contains
           this%rLength = rZERO
           this%rSpecValue = rZERO
           this%rCheck = rZERO
-          nullify(this%pFLS)
+          this%iFLS = 0
         end do
 
         do iVtx = 1, wel%iResolution
           this => rad%Vertices(iVtx)
           next => rad%Vertices(iVtx+1)
           this%rLength = abs(next%cZ - this%cZ)
-          this%pFLS => FLS_New(io, fls, this%cZ, next%cZ, cZERO, ELEM_CW0, iWel, iRad, iVtx)
+          this%iFLS = FLS_New(io, fls, this%cZ, next%cZ, cZERO, ELEM_CW0, iWel, iRad, iVtx)
           this%cCPZ = rHALF * (this%cZ + next%cZ)
         end do
       end do
@@ -687,29 +687,29 @@ contains
       ! Get the appropriate influence functions for the boundary condition type
       select case (iEqType)
         case (EQN_HEAD)
-          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_BDYGHB)
-          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%pFLS, iNLS, (/rHALF*sum(cPathZ)/), cOrientation, cLSF(1:iNLS, :, :))
-          call FLS_GetInfluence(io, fls, INFLUENCE_F, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSW(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%iFLS, iNLS, (/rHALF*sum(cPathZ)/), cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_F, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSW(1:iNLS, :, :))
           cLSF = cLSF + rGhbResistance*cLSW
         case (EQN_FLOW)
-          call FLS_GetInfluence(io, fls, INFLUENCE_F, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_F, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_INHO)
-          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_P, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_DISCHARGE)
-          call FLS_GetInfluence(io, fls, INFLUENCE_W, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_W, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_RECHARGE)
-          call FLS_GetInfluence(io, fls, INFLUENCE_G, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_G, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_CONTINUITY)
-          call FLS_GetInfluence(io, fls, INFLUENCE_Q, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_Q, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
         case (EQN_TOTALFLOW)
           if (iElementType == ELEM_CW0 .and. iElementString == iWel) then
-            call FLS_GetInfluence(io, fls, INFLUENCE_Q, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+            call FLS_GetInfluence(io, fls, INFLUENCE_Q, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
           else
-            call FLS_GetInfluence(io, fls, INFLUENCE_Z, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+            call FLS_GetInfluence(io, fls, INFLUENCE_Z, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
           end if
         case (EQN_POTENTIALDIFF)
-          call FLS_GetInfluence(io, fls, INFLUENCE_D, first_vtx%pFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
+          call FLS_GetInfluence(io, fls, INFLUENCE_D, first_vtx%iFLS, iNLS, cPathZ, cOrientation, cLSF(1:iNLS, :, :))
       end select
 
       do iVtx = 1, iNLS
@@ -721,7 +721,7 @@ contains
       if (iElementType == ELEM_CW0 .and. iEqType == EQN_POTENTIALDIFF .and. iElementString == iWel) then
         rad => wel%Radials(iElementVertex)
         this => rad%Vertices(iElementFlag)
-        iVtxCol = iBaseCol + this%pFLS%iIndex - first_vtx%pFLS%iIndex + 1
+        iVtxCol = iBaseCol + this%iFLS - first_vtx%iFLS + 1
         if (iElementFlag /= wel%iResolution) then
           next => rad%Vertices(iElementFlag+1)
           iNextCol = iVtxCol+1
@@ -747,7 +747,7 @@ contains
         this => rad%Vertices(iElementFlag)
         rT1 = rDOM_Transmissivity(io, aem%dom, this%cCPZ, this%rCheck)
         this%rResistanceTerm = (rT1 * rad%rResistance) / rad%rWidth
-        iVtxCol = iBaseCol + this%pFLS%iIndex - first_vtx%pFLS%iIndex + 1
+        iVtxCol = iBaseCol + this%iFLS - first_vtx%iFLS + 1
         rARow(iVtxCol) = rARow(iVtxCol) - this%rResistanceTerm
       end if
 
@@ -1104,7 +1104,7 @@ contains
           rad => wel%Radials(iRad)
           do iVtx = 1, wel%iResolution
             this => rad%Vertices(iVtx)
-            this%pFLS%cSigma = cmplx(this%rStrength, rZERO, AE_REAL)
+            fls%Linesinks(this%iFLS)%cSigma = cmplx(this%rStrength, rZERO, AE_REAL)
             rTotalExtraction = rTotalExtraction + this%rLength*this%rStrength
           end do
         end do
@@ -1665,7 +1665,7 @@ contains
             call HTML_Header('Radial information', 4)
             call HTML_StartTable()
             call HTML_AttrInteger('Radial #', iRad)
-            call HTML_AttrInteger('First FLS index', rad%Vertices(1)%pFLS%iIndex)
+            call HTML_AttrInteger('First FLS index', rad%Vertices(1)%iFLS)
             call HTML_AttrReal('Tip X', real(rad%cZEnd), '(f12.1)')
             call HTML_AttrReal('Tip Y', aimag(rad%cZEnd), '(f12.1)')
             call HTML_AttrReal('Resistance', rad%rResistance)
@@ -1679,7 +1679,7 @@ contains
             do iVtx = 1, wel%iResolution
               vtx => rad%Vertices(iVtx)
               call HTML_StartRow()
-              call HTML_ColumnInteger((/ iVtx, vtx%pFLS%iIndex /))
+              call HTML_ColumnInteger((/ iVtx, vtx%iFLS /))
               call HTML_ColumnComplex((/ vtx%cZ /))
               call HTML_ColumnReal((/ vtx%rStrength /))
               call HTML_ColumnReal((/ vtx%rLength /))

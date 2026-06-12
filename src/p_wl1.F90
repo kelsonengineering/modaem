@@ -62,8 +62,8 @@ module p_wl1
     !!     The correction on the head as computed by another module(for derived packages)
     !!   integer :: iID
     !!     Identification label for the well(for interaction with e.g. GUIs)
-    !!   type(FWL_WELL), pointer :: pFWL
-    !!     Pointer to the well entry in the FWL module
+    !!   integer :: iFWL
+    !!     Index of the well entry in the FWL module
     !!   real :: rStrength
     !!     Computed strength of the element    !!
     complex(kind=AE_REAL) :: cZ
@@ -72,7 +72,7 @@ module p_wl1
     real(kind=AE_REAL) :: rHead
     real(kind=AE_REAL) :: rHeadCorrection
     integer(kind=AE_INT) :: iID
-    type(FWL_WELL), pointer :: pFWL
+    integer(kind=AE_INT) :: iFWL
     real(kind=AE_REAL) :: rStrength
     real(kind=AE_REAL) :: rCheckPot
     real(kind=AE_REAL) :: rDFHead
@@ -375,7 +375,7 @@ contains
     do iWel = 1, wl1%iCount
       wel => wl1%Wells(iWel)
 
-      wel%pFWL => FWL_New(io, fwl, wel%cZ, rZERO, wel%rRadius, ELEM_WL1, iWel, -1, -1)
+      wel%iFWL = FWL_New(io, fwl, wel%cZ, rZERO, wel%rRadius, ELEM_WL1, iWel, -1, -1)
       if (wel%lPpWell) then
         wel%bwl => BWL_New(io, wel%cZ, wel%rRadius, wel%rScrBot, wel%rScrTop, &
                            rDOM_Base(io, aqu%dom, wel%cZ), &
@@ -586,25 +586,25 @@ contains
       ! Get the appropriate incluence functions for the boundary condition type
       select case (iEqType)
         case (EQN_HEAD)
-          call FWL_GetInfluence(io, fwl, INFLUENCE_P, wel%pFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
+          call FWL_GetInfluence(io, fwl, INFLUENCE_P, wel%iFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
         case (EQN_BDYGHB)
-          call FWL_GetInfluence(io, fwl, INFLUENCE_P, wel%pFWL, iNWL, (/rHALF*sum(cPathZ)/), cOrientation, cWLF(1:iNWL, :, :))
-          call FWL_GetInfluence(io, fwl, INFLUENCE_F, wel%pFWL, iNWL, cPathZ, cOrientation, cWLW(1:iNWL, :, :))
+          call FWL_GetInfluence(io, fwl, INFLUENCE_P, wel%iFWL, iNWL, (/rHALF*sum(cPathZ)/), cOrientation, cWLF(1:iNWL, :, :))
+          call FWL_GetInfluence(io, fwl, INFLUENCE_F, wel%iFWL, iNWL, cPathZ, cOrientation, cWLW(1:iNWL, :, :))
           cWLF = cWLF - rGhbResistance * cWLW
         case (EQN_FLOW)
-          call FWL_GetInfluence(io, fwl, INFLUENCE_F, wel%pFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
+          call FWL_GetInfluence(io, fwl, INFLUENCE_F, wel%iFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
         case (EQN_INHO)
-          call FWL_GetInfluence(io, fwl, INFLUENCE_P, wel%pFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
+          call FWL_GetInfluence(io, fwl, INFLUENCE_P, wel%iFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
         case (EQN_DISCHARGE)
-          call FWL_GetInfluence(io, fwl, INFLUENCE_W, wel%pFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
+          call FWL_GetInfluence(io, fwl, INFLUENCE_W, wel%iFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
         case (EQN_RECHARGE)
-          call FWL_GetInfluence(io, fwl, INFLUENCE_G, wel%pFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
+          call FWL_GetInfluence(io, fwl, INFLUENCE_G, wel%iFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
         case (EQN_CONTINUITY)
-          call FWL_GetInfluence(io, fwl, INFLUENCE_Q, wel%pFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
+          call FWL_GetInfluence(io, fwl, INFLUENCE_Q, wel%iFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
         case (EQN_POTENTIALDIFF)
-          call FWL_GetInfluence(io, fwl, INFLUENCE_D, wel%pFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
+          call FWL_GetInfluence(io, fwl, INFLUENCE_D, wel%iFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
         case (EQN_TOTALFLOW)
-          call FWL_GetInfluence(io, fwl, INFLUENCE_Z, wel%pFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
+          call FWL_GetInfluence(io, fwl, INFLUENCE_Z, wel%iFWL, iNWL, cPathZ, cOrientation, cWLF(1:iNWL, :, :))
       end select
 
       ! Compute the matrix coefficients
@@ -769,7 +769,7 @@ contains
 
     do iWell = 1, wl1%iCount
       wel => wl1%Wells(iWell)
-      wel%pFWL%rDischarge = wel%rStrength
+      fwl%Wells(wel%iFWL)%rDischarge = wel%rStrength
     end do
 
     return
@@ -878,7 +878,7 @@ contains
           wel%rHeadCorrection = rZERO
           wel%iID = iID
           ! No FWL is declared here; see WL1_Setup
-          nullify(wel%pFWL)
+          wel%iFWL = 0
           wel%rStrength = rZERO
         case (kOpPPW)
           ! Partially-penetrating well info follows
@@ -1023,7 +1023,7 @@ contains
           pp_head = rHUGE
         end if
         call HTML_StartRow()
-        call HTML_ColumnInteger((/i, wel%iID, wel%pFWL%iIndex/))
+        call HTML_ColumnInteger((/i, wel%iID, wel%iFWL/))
         call HTML_ColumnComplex((/cIO_WorldCoords(io, wel%cZ)/))
         call HTML_ColumnReal((/wel%rHead, wel%rRadius, wel%rStrength, wel%rDFHead, pp_wtbl, pp_head, wel%rError/))
         call HTML_EndRow()

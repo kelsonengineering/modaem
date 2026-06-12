@@ -302,11 +302,11 @@ contains
   end function rAEM_Extraction
 
 
-  function rAEM_HeadAtWell(io, aem, cZ, pFWL, lNoCheck) result(rH)
-    !! Returns the head at cZ, excluding the contribution of pFWL
+  function rAEM_HeadAtWell(io, aem, cZ, iFWL, lNoCheck) result(rH)
+    !! Returns the head at cZ, excluding the contribution of the well at index iFWL
     type(AEM_DOMAIN), pointer :: aem
     complex(kind=AE_REAL), intent(in) :: cZ
-    type(FWL_WELL), pointer :: pFWL
+    integer(kind=AE_INT), intent(in) :: iFWL
     type(IO_STATUS), pointer :: io
     logical, intent(in), optional :: lNoCheck
     real(kind=AE_REAL) :: rH
@@ -348,18 +348,18 @@ contains
 
     rH = rDOM_PotentialToHead(io, aem%dom, &
                               real(cAEM_Potential(io, aem, cZArg) - &
-                                   cFWL_Potential(io, aem%fwl, cZArg, pFWL%iIndex, 1)), &
+                                   cFWL_Potential(io, aem%fwl, cZArg, iFWL, 1)), &
                               cZArg)
 
     return
   end function rAEM_HeadAtWell
 
 
-  function cAEM_DischargeAtWell(io, aem, cZ, pFWL, lNoCheck) result(cQ)
-    !! Returns the discharge vector at cZ, excluding the contribution of pFWL
+  function cAEM_DischargeAtWell(io, aem, cZ, iFWL, lNoCheck) result(cQ)
+    !! Returns the discharge vector at cZ, excluding the contribution of the well at index iFWL
     type(AEM_DOMAIN), pointer :: aem
     complex(kind=AE_REAL), intent(in) :: cZ
-    type(FWL_WELL), pointer :: pFWL
+    integer(kind=AE_INT), intent(in) :: iFWL
     type(IO_STATUS), pointer :: io
     logical, intent(in), optional :: lNoCheck
     complex(kind=AE_REAL) :: cQ
@@ -400,7 +400,7 @@ contains
     end if
 
     cQ = cAEM_Discharge(io, aem, cZArg) - &
-         cFWL_Discharge(io, aem%fwl, cZArg, pFWL%iIndex, 1)
+         cFWL_Discharge(io, aem%fwl, cZArg, iFWL, 1)
 
     return
   end function cAEM_DischargeAtWell

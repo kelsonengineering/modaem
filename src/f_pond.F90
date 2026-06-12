@@ -79,7 +79,6 @@ module f_pond
     integer(kind=AE_INT) :: iElementString
     integer(kind=AE_INT) :: iElementVertex
     integer(kind=AE_INT) :: iElementFlag
-    integer(kind=AE_INT) :: iIndex
   end type FPD_POND
 
 
@@ -134,13 +133,13 @@ contains
     allocate(fpd%Ponds(iMax), stat = iStat)
     call IO_Assert(io, (iStat == 0), "FPD_Create: allocation failed")
     fpd%iCount = 0
-    fpd%Ponds = FPD_POND(cZERO, rZERO, rZERO, -1, -1, -1, -1, -1)
+    fpd%Ponds = FPD_POND(cZERO, rZERO, rZERO, -1, -1, -1, -1)
 
     return
   end function FPD_Create
 
 
-  function FPD_New(io, fpd, cZc, rGamma, rRadius, iElementType, iElementString, iElementVertex, iElementFlag) result(pRV)
+  function FPD_New(io, fpd, cZc, rGamma, rRadius, iElementType, iElementString, iElementVertex, iElementFlag) result(iRV)
     !! function FPD_New
     !!
     !! Makes a new pond entry. On call, the geometry and discharge of
@@ -177,9 +176,9 @@ contains
     integer(kind=AE_INT), intent(in) :: iElementFlag
     type(IO_STATUS), pointer :: io
     ! [ RETURN VALUE ]
-    type(FPD_POND), pointer :: pRV
+    integer(kind=AE_INT) :: iRV
 
-    nullify(pRV)
+    iRV = 0
 
     if (io%lDebug) then
       call IO_Assert(io, (associated(fpd)), "FPD_New: FPD_Create has not been called")
@@ -189,20 +188,20 @@ contains
     if (fpd%iCount >= size(fpd%Ponds)) return
 
     fpd%iCount = fpd%iCount + 1
-    pRV => fpd%Ponds(fpd%iCount)
-    pRV = FPD_POND(cZc, rRadius, rGamma, iElementType, iElementString, iElementVertex, iElementFlag, fpd%iCount)
+    fpd%Ponds(fpd%iCount) = FPD_POND(cZc, rRadius, rGamma, iElementType, iElementString, iElementVertex, iElementFlag)
+    iRV = fpd%iCount
 
     return
   end function FPD_New
 
 
-  subroutine FPD_GetInfluence(io, fpd, iWhich, pPD1, iNPD, cPathZ, cOrientation, cF)
+  subroutine FPD_GetInfluence(io, fpd, iWhich, iPD1, iNPD, cPathZ, cOrientation, cF)
     !! subroutine FPD_GetInfluence
     !!
     !! Retrieves arrays of influence functions for use in matrix generation
     !!
     !! Calling Sequence:
-    !!    call FPD_GetInfluence(io, fpd, iWhich, pPD1, iNPD, cPathZ, cOrientation, cF)
+    !!    call FPD_GetInfluence(io, fpd, iWhich, iPD1, iNPD, cPathZ, cOrientation, cF)
     !!
     !! Arguments:
     !!   (in)    type(FPD_COLLECTION), pointer :: fpd
@@ -216,8 +215,8 @@ contains
     !!                INFLUENCE_Q   - Extraction rate
     !!                INFLUENCE_D   - Difference in potential
     !!                INFLUENCE_Z   - All zeroes
-    !!   (in)    type(FPD_POND), pointer :: pPD1
-    !!             Pointer to the first pond to be used
+    !!   (in)    integer :: iPD1
+    !!             Index of the first pond to be used
     !!   (in)    integer :: iNPD
     !!             The number of consecutive ponds to be computed
     !!   (in)    complex :: cPathZ(:)
@@ -229,19 +228,18 @@ contains
     !!             Orientation normal vector for iWhich = INFLUENCE_W
     !!   (out)   complex :: cF(1:iNPD, 3)
     !!             The returned influence functions.  Indexes 1:iNPD relate
-    !!             to the iNPD consecutive ponds starting at pPD1%iIndex.
+    !!             to the iNPD consecutive ponds starting at iPD1.
     !!
     ! [ ARGUMENTS ]
     type(FPD_COLLECTION), pointer :: fpd
-    integer(kind=AE_INT), intent(in) :: iWhich, iNPD
-    type(FPD_POND), pointer :: pPD1
+    integer(kind=AE_INT), intent(in) :: iWhich, iPD1, iNPD
     complex(kind=AE_REAL), dimension(:), intent(in) :: cPathZ
     complex(kind=AE_REAL), intent(in) :: cOrientation
     complex(kind=AE_REAL), dimension(:, :, :), intent(out) :: cF
     type(IO_STATUS), pointer :: io
 
     ! [ LOCALS ]
-    integer(kind=AE_INT) :: iPD1, iPD2, i, j
+    integer(kind=AE_INT) :: iPD2, i, j
     real(kind=AE_REAL) :: rF(1, 1), rG(1, 1), rQ(1, 1)
     complex(kind=AE_REAL) :: cW(1, 1), cUnit
     type(FPD_POND), pointer :: pnd
@@ -249,13 +247,11 @@ contains
     if (io%lDebug) then
       call IO_Assert(io, (associated(fpd)), "FPD_GetInfluence: FPD_Create has not been called")
       call IO_Assert(io, (associated(fpd%Ponds)), "FPD_GetInfluence: FPD_Alloc has not been called")
-      call IO_Assert(io, (associated(pPD1)), "FPD_GetInfluence: null pointer pPD1")
-      call IO_Assert(io, (pPD1%iIndex >= lbound(fpd%Ponds, 1) .and. pPD1%iIndex <= ubound(fpd%Ponds, 1)), &
+      call IO_Assert(io, (iPD1 >= lbound(fpd%Ponds, 1) .and. iPD1 <= ubound(fpd%Ponds, 1)), &
            "FPD_GetInfluence: Bad index range")
-      call IO_Assert(io, ((pPD1%iIndex+iNPD-1) >= lbound(fpd%Ponds, 1) .and. (pPD1%iIndex+iNPD-1) <= ubound(fpd%Ponds, 1)), &
+      call IO_Assert(io, ((iPD1+iNPD-1) >= lbound(fpd%Ponds, 1) .and. (iPD1+iNPD-1) <= ubound(fpd%Ponds, 1)), &
            "FPD_GetInfluence: Bad index range")
     end if
-    iPD1 = pPD1%iIndex
 
     select case (iWhich)
       case (INFLUENCE_P)
